@@ -12,7 +12,7 @@
 #include "point.hpp"
 #include <nlohmann/json.hpp>
 #include <toml++/toml.hpp>
-#include <agent.hpp>
+#include <mads/agent.hpp>
 
 namespace cncpp {
 class Machine : public Object {

@@ -137,10 +137,10 @@ void Machine::sync() {
       _position.y(_state["output"]["position"][1]);
       _position.z(_state["output"]["position"][2]);
     } catch (const exception &e) {
-      cerr << "Error parsing postion data: " + e.what(); << endl;
+      cerr << "Error parsing postion data: " << e.what() << endl;
     }
   } catch (const exception &e) {
-    cerr << "Error synchronizing: " + e.what() << endl();
+    cerr << "Error synchronizing: " << e.what() << endl;
   }
   try {
     _error = (_setpoint - _position).length();
