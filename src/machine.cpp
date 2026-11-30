@@ -17,11 +17,17 @@ Machine::Machine(json const &j) {
 }
 
 Machine::Machine(string const &filename) {
-  load(filename);
+  if (filename.substr(0, 6) == "tcp://") {
+    connect("cnc", filename);
+  } else {
+    load(filename);
+  }
 }
 
 Machine::~Machine() {
-  // TODO: disconnect from machine
+  if (is_connected()) {
+    _agent->disconnect();
+  }
 }
 
 string Machine::desc(bool colored) const {
