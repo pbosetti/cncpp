@@ -273,6 +273,12 @@ public:
    */
   Point position() const { return _position; }
 
+  /**
+   * @brief Gets the MADS agent.
+   * @return A pointer to the MADS agent, or nullptr if not connected.
+   */
+  Mads::Agent *agent() const { return _agent.get(); }
+
 private:
   nlohmann::json _data{};
   data_t _A = 5.0;                        // mm/s/s
