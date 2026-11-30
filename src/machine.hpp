@@ -12,7 +12,7 @@
 #include "point.hpp"
 #include <nlohmann/json.hpp>
 #include <toml++/toml.hpp>
-#include <mads/agent.hpp>
+#include <mads/agent.hpp> // starting from mads v3.0.0 this is the new path
 
 namespace cncpp {
 class Machine : public Object {

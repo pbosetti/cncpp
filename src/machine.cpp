@@ -133,7 +133,7 @@ void Machine::sync() {
     _agent->receive();
     _state = json::parse(get<1>(_agent->last_message()));
     try {
-     _position.x(_state["output"]["position"][0]);
+      _position.x(_state["output"]["position"][0]);
       _position.y(_state["output"]["position"][1]);
       _position.z(_state["output"]["position"][2]);
     } catch (const exception &e) {
@@ -152,22 +152,36 @@ void Machine::sync() {
 
 
 void Machine::set_setpoint(const Point &p) {
-
+  _setpoint = p;
+  if (_agent) {
+    _command["fmu_input"]["setpoint"] = {p.x(), p.y(), p.z()};
+    sync();
+  } else { // ideal machine: no dynamics, no error
+    _position = p;
+    _error = 0;
+  }
 }
 
 
 void Machine::reset() {
-
+  if (_agent) {
+    _command["fmu_reset"] = true;
+    sync();
+  }
 }
 
 
 bool Machine::is_connected() const {
-  return false; // TODO: implement this method to check if the agent is connected 
+  return _agent && _agent->is_connected();
 }
 
 
 void Machine::send_metrics(const nlohmann::json &metrics) {
-
+  if (_agent) {
+    auto msg = nlohmann::json::object();
+    msg["metrics"] = metrics;
+    _agent->publish(msg);
+  }
 }
 
 
