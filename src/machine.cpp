@@ -28,6 +28,7 @@ string Machine::desc(bool colored) const {
   ostringstream ss;
   ss << "A = " << _A << ", "
      << "tq = " << _tq << ", "
+     << "tq_max = " << _tq_max << ", "
      << "max_error = " << _max_error << ", "
      << "f_max = " << _fmax << ", "
      << "zero = " << _zero.desc(colored) << ", "
@@ -40,12 +41,46 @@ void Machine::load(json const &j) {
   // JSON fields may not exist or may be of a wrong type, so we use default 
   // values if they are missing or invalid, by calling the read_number and 
   // read_point utility functions
-  _tq = read_number(j, "tq", _tq);
-  _A = read_number(j, "A", _A);
-  _fmax = read_number(j, "f_max", _fmax);
-  _max_error = read_number(j, "max_error", _max_error);
-  _zero = read_point(j, "zero", _zero);
-  _offset = read_point(j, "offset", _offset);
+if (_data.contains("tq")) {
+    if (!_data["tq"].is_number()) throw runtime_error("tq is not a number");
+    _tq = _data["tq"];
+  }
+  if (_data.contains("tq_max")) {
+    if (!_data["tq_max"].is_number()) throw runtime_error("tq_mx is not a number");
+    _tq_max = _data["tq_max"];
+  }
+  if (_data.contains("A")) {
+    if (!_data["A"].is_number()) throw runtime_error("A is not a number");
+    _A = _data["A"];
+  }
+  if (_data.contains("fmax")) {
+    if (!_data["fmax"].is_number()) throw runtime_error("fmax is not a number");
+    _fmax = _data["fmax"];
+  }
+  if (_data.contains("max_error")) {
+    if (!_data["max_error"].is_number()) throw runtime_error("max_error is not a number");
+    _max_error = _data["max_error"];
+  }
+  if (_data.contains("zero")) {
+    if (!_data["zero"].is_array() || _data["zero"].size() != 3)
+      throw runtime_error("zero must be an array of three numbers");
+    for (auto &v : _data["zero"]) {
+      if (!v.is_number()) throw runtime_error("zero has a non-numerical value");
+    }
+    _zero.x(_data["zero"][0]);
+    _zero.y(_data["zero"][1]);
+    _zero.z(_data["zero"][2]);
+  }
+  if (_data.contains("offset")) {
+    if (!(_data["offset"].is_array() && _data["offset"].size() == 3))
+      throw runtime_error("offset must be an array of three numbers");
+    for (auto &v : _data["offset"]) {
+      if (!v.is_number()) throw runtime_error("offset has a non-numerical value");
+    }
+    _offset.x(_data["offset"][0]);
+    _offset.y(_data["offset"][1]);
+    _offset.z(_data["offset"][2]);
+  }
 }
 
 void Machine::load(toml::table const &t) {

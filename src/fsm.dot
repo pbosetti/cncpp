@@ -1,0 +1,38 @@
+# Graph describing a FSM for CNCPP project
+
+digraph "cncpp" {
+  # List of STATES
+  init [peripheries=2]
+  idle
+  load_block
+  rapid_motion
+  interp_motion
+  no_motion
+  go_to_zero
+  stop [peripheries=2]
+
+  # LIST OF TRANSITIONS
+  init -> idle
+  idle -> idle
+  idle -> load_block [label="reset"]
+  init -> stop
+
+  load_block -> rapid_motion [label="begin_rapid"]
+  rapid_motion -> rapid_motion
+  rapid_motion -> load_block [label="end_rapid"]
+
+  load_block -> interp_motion [label="begin_interp"]
+  interp_motion -> interp_motion
+  interp_motion -> load_block [label="end_interp"]
+
+  load_block -> no_motion
+  no_motion -> load_block
+
+  load_block -> idle
+
+  idle -> go_to_zero [label="begin_rapid"]
+  go_to_zero -> go_to_zero
+  go_to_zero -> idle [label="end_rapid"]
+
+  idle -> stop
+}

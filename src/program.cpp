@@ -10,6 +10,7 @@ using namespace cncpp;
 // Lifecycle: ==================================================================
 
 Program::Program(const std::string &f, Machine *m) : Program(m) {
+  _filename = f;
   load(_filename);
 }
 

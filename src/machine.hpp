@@ -217,6 +217,19 @@ public:
   data_t tq(data_t value) { return (_tq = value); }
 
   /**
+   * @brief Gets the time quantum.
+   * @return The time quantum in seconds.
+   */
+  data_t tq_max() const { return _tq_max; }
+
+  /**
+   * @brief Sets the time quantum.
+   * @param value The time quantum in seconds.
+   * @return The assigned time quantum.
+   */
+  data_t tq_max(data_t value) { return (_tq_max = value); }
+
+  /**
    * @brief Gets the machine's initial position.
    * @return A constant reference to the initial position.
    */
@@ -266,6 +279,7 @@ private:
   data_t _fmax = 10000.0;                 // mm/min
   data_t _max_error = 0.005;              // mm
   data_t _tq = 0.001;                     // s
+  data_t _tq_max = 0.010;                     // s
   Point _zero{0.0, 0.0, 0.0};             // Initial position
   Point _offset{0.0, 0.0, 0.0};           // WP origin offset
   Point _travels{1000.0, 1000.0, 1000.0}; // TODO: actually support this!

@@ -195,6 +195,12 @@ add_executable(machine_test ${SRC_DIR}/machine.cpp)
 target_compile_definitions(machine_test PRIVATE CNCPP_TEST_MACHINE)
 target_link_libraries(machine_test PRIVATE cncpp)
 
+# Main executable:
+add_executable(cnc ${SRC_DIR}/main/cncpp.cpp)
+target_link_libraries(cnc PRIVATE cncpp)
+
+
+
 #   _____         _
 #  |_   _|__  ___| |_ ___
 #    | |/ _ \/ __| __/ __|
