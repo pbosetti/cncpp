@@ -136,7 +136,11 @@ std::string Block::desc(bool colored) const {
   ss << _target.desc(colored);
   ss << fmt::format(" F{:>5.0f} S{:>4.0f}", _feedrate, _spindle);
   ss << fmt::format(" T{:0>2} M{:0>2}", _tool, _m);
-  ss << fmt::format(" L{:>6.2f}mm DT{:>6.2f}", _length, _profile.dt);
+  if (_type == BlockType::RAPID) {
+    ss << fmt::format(" L{:>6.2f}mm DT{:~>6.2f}", _length, _profile.dt);
+  } else {
+    ss << fmt::format(" L{:>6.2f}mm DT{:>6.2f}", _length, _profile.dt);
+  }
 
   return ss.str();
 }
@@ -195,6 +199,11 @@ Block &Block::parse(const Machine *m) {
     calc_arc(m->max_error());
     feed = min(feed, sqrt(m->A() * _r) * 60);
     _profile = Profile::trapezoid(_length, feed, m->A(), *m);
+    break;
+
+  case BlockType::RAPID:
+    data_t dq;
+    _profile.dt = m->quantize(_length / m->fmax() * 60.0, dq);
     break;
 
   default:
