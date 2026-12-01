@@ -25,6 +25,8 @@ struct FsmData {
   unique_ptr<cncpp::Program> program;
   unique_ptr<cncpp::Machine> machine;
   unique_ptr<cncpp::Timer<double_d, false>> timer;
+  data_t t_tot = 0;
+  data_t t_blk = 0;
 };
 
 
@@ -73,9 +75,13 @@ int main(int argc, const char *argv[]) {
   // Run the FSM. Optionally pass a lambda function to perform operations at
   // each iteration of the FSM loop (mostly during debugging). The lambda
   // function receives a reference to the FsmData structure.
-  fsm.run([&](FsmData &d) {
-    // put here everything you want to do at each iteration
-  });
+  try {
+    fsm.run([&](FsmData &d) {
+      // put here everything you want to do at each iteration
+    });
+  } catch (const runtime_error &e) {
+    cerr << "FSM error: " << e.what() << endl;
+  }
 
   cerr << "Program execution completed." << endl;
  

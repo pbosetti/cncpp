@@ -209,6 +209,12 @@ public:
   data_t length(data_t value) { return (_length = value); }
 
   /**
+   * @brief Gets the movement length.
+   * @return The assigned length.
+   */
+  data_t length() { return _length; }
+
+  /**
    * @brief Sets the original G-code line.
    * @param value The source line.
    * @return A constant reference to the assigned line.
@@ -278,6 +284,12 @@ public:
    * @return A constant reference to the assigned position.
    */
   Point const &target(Point const &value) { return (_target = value); }
+
+  /**
+   * @brief Gets the final position of the block.
+   * @return A constant reference to the final position.
+   */
+  Point const &target() { return _target; }
 
   /**
    * @brief Sets the initial angle of the arc.

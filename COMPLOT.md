@@ -57,6 +57,21 @@ The second version is more convenient if we want to re-use the same plot windows
 Finally, note that the plot windows have an option (bottom of left panel) to copy the data to the clipboard as CSV, so that we can paste it in a spreadsheet or in a text file for further analysis or storage.
 
 
+## Plotting from the `cnc` executable
+
+We can use `complot` to create a live view of the `cnc` run:
+
+```bash
+build/cnc test.g machine.toml | complot - --create time: --aes "x=t_tot y=s,feedrate,acc" --create trace: --aes "x=xn y=yn z=zn" --type=3dl
+```
+
+where:
+
+* `build/cnc test.g machine.toml | complot -` is the executable, *piping* its output to `complot`, which in turn reads from standard input (the `-` argument)
+* `--create time: --aes "x=t_tot y=s,feedrate,acc"` creates a plot window named `time` with the specified aesthetics
+* `--create trace: --aes "x=xn y=yn z=zn" creates a plot window named `trace` with the specified aesthetics
+* `--type=3dl` specifies that the `trace` plot window is a 3D plot with lines connecting the points
+
 ## Windows notes
 
 Complot is available for Linux, macOS and Windows. On Windows, though, the pipe operator `|` works differently than on Linux and macOS, so you cannot use the same command line as above.

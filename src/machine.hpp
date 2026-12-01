@@ -184,6 +184,12 @@ public:
   data_t max_error() const { return _max_error; }
 
   /**
+   * @brief Gets the current error.
+   * @return The current error in mm.
+   */
+  data_t error() const { return _error; }
+
+  /**
    * @brief Sets the maximum permitted error.
    * @param value The maximum error in mm.
    * @return The assigned maximum error.

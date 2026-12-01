@@ -200,7 +200,7 @@ target_link_libraries(machine_test PRIVATE cncpp)
 
 # Main executable:
 add_executable(cnc ${SRC_DIR}/main/cncpp.cpp)
-target_link_libraries(cnc PRIVATE cncpp)
+target_link_libraries(cnc PRIVATE cncpp keystroker)
 
 
 

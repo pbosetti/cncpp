@@ -18,6 +18,11 @@ using namespace std;
 /* USER CODE BEGIN includes */
 #include "machine.hpp"
 #include "program.hpp"
+#include <keystroker.h>
+#include <fmt/format.h>
+#include <mads/goback.hpp>
+
+using namespace fmt;
 
 /* USER CODE END includes */
 
@@ -68,11 +73,49 @@ state_t do_init(T &data) {
 // SIGINT triggers an emergency transition to STATE_STOP
 template<class T> 
 state_t do_idle(T &data) {
-  state_t next_state = cncpp::UNIMPLEMENTED;
+  state_t next_state = cncpp::NO_CHANGE;
   /* USER CODE BEGIN do_idle */
-  /* Your Code Here */
+  // STEP 1: write available commands
+  cerr << "Press "
+       << fg::green << "<SPACE>" << fg::reset << " to run, ";
+  if (data.machine->is_connected()) {
+    cerr << fg::yellow << "Z" << fg::reset << " to go to zero, ";
+  }
+  cerr << fg::cyan << "R" << fg::reset << " to reload program, "
+       << fg::red << "Q" << fg::reset << " to quit." << endl;
 
+  // STEP 2: wait for user input
+  data.timer->stop();
+  char key = keystroker::read_key();
+  switch (key)
+  {
+  case ' ':
+    next_state = cncpp::STATE_LOAD_BLOCK;
+    break;
+  case 'r':
+  case 'R':
+    try {
+      data.program->load(data.program_file, false);
+      cerr << "Program reloaded: " << endl
+           << *data.program << endl;
+    } catch (const exception &e) {
+      cerr << "Error reloading the program " << data.program << ": " << e.what() << endl;
+    }
+    break;
+  case 'z':
+  case 'Z':
+    next_state = cncpp::STATE_GO_TO_ZERO;
+    break;
+  case 'q':
+  case 'Q':
+    next_state = cncpp::STATE_STOP;
+    break;
 
+  default:
+    cerr << "Wrong selection, pick another command." << endl;
+    break;
+  }
+  data.timer->start();
   /* USER CODE END do_idle */
   return next_state;
 }
@@ -83,8 +126,42 @@ template<class T>
 state_t do_load_block(T &data) {
   state_t next_state = cncpp::UNIMPLEMENTED;
   /* USER CODE BEGIN do_load_block */
-  /* Your Code Here */
+  // STEP 1: load the nex block. 
+  // load_next() throws out_of_range when there are no more blocks
+  // to load, so we catch the exception and go back to IDLE
+  try {
+    data.program->load_next();
+  } catch (const out_of_range &e) {
+    cerr << fg::yellow << "Reached end of program" << fg::reset << endl;
+    return cncpp::STATE_IDLE;
+  }
 
+  // STEP 2: switch to the proper state
+  auto &b = *data.program->current();
+  cerr << "Loading " << b << endl;
+  switch (b.type())
+  {
+  case Block::BlockType::NO_MOTION:
+    next_state = cncpp::STATE_NO_MOTION;
+    break;
+
+  case Block::BlockType::RAPID:
+    next_state = cncpp::STATE_RAPID_MOTION;
+    break;
+  
+  case Block::BlockType::LINE:
+  case Block::BlockType::CWA:
+  case Block::BlockType::CCWA:
+    next_state = cncpp::STATE_INTERP_MOTION;
+    break;
+
+  default:
+    next_state = cncpp::STATE_IDLE;
+    break;
+  }
+
+  // STEP 4: Timings
+  data.t_tot += data.machine->tq();
 
   /* USER CODE END do_load_block */
   return next_state;
@@ -95,10 +172,32 @@ state_t do_load_block(T &data) {
 // SIGINT triggers an emergency transition to STATE_STOP
 template<class T> 
 state_t do_rapid_motion(T &data) {
-  state_t next_state = cncpp::UNIMPLEMENTED;
+  state_t next_state = cncpp::NO_CHANGE;
   /* USER CODE BEGIN do_rapid_motion */
-  /* Your Code Here */
+  // STEP 1: get reference to current block
+  auto &b = *data.program->current();
 
+  // STEP 2: Set target (constant)
+  data.machine->set_setpoint(b.target());
+
+  // STEP 3: get position error until we reach target
+  if (data.machine->is_connected()) {
+    cerr << Mads::goback(1) // go back one line, overwrite the previous line
+         << "Current position: " << data.machine->position()
+         << " error: " << data.machine->error() << " mm" << endl;
+    if (data.machine->error() < data.machine->max_error()) {
+      next_state = cncpp::STATE_LOAD_BLOCK;
+    }
+  } else {
+    cerr << fg::yellow <<"Machine is not connected" << fg::reset
+         << ", skipping over rapid motion to "
+         << b.target() << endl;
+    next_state = cncpp::STATE_LOAD_BLOCK;
+  }
+
+  // STEP 4: update timings
+  data.t_tot += data.machine->tq();
+  data.t_blk += data.machine->tq();
 
   /* USER CODE END do_rapid_motion */
   return next_state;
@@ -109,10 +208,34 @@ state_t do_rapid_motion(T &data) {
 // SIGINT triggers an emergency transition to STATE_STOP
 template<class T> 
 state_t do_interp_motion(T &data) {
-  state_t next_state = cncpp::UNIMPLEMENTED;
+  state_t next_state = cncpp::NO_CHANGE;
   /* USER CODE BEGIN do_interp_motion */
-  /* Your Code Here */
+  // STEP 1: get reference to current block and define some variables
+  auto &b = *data.program->current();
+  data_t lambda, speed;
+  data_t tq = data.machine->tq();
+  Point p = data.machine->position();
 
+  // STEP 2: perform interpolation and update the setpoint
+  Point tgt = b.interpolate(data.t_blk, lambda, speed);
+  data.machine->set_setpoint(tgt);
+
+  // STEP 3: print values in CSV format on standard output
+  cout << fmt::format("{:0>3d},{:0>2d},{:.3f},{:.3f},{:.3f},{:.3f},{:.1f},{:.3f},{:.3f},{:.3f},{:.3f},{:.3f},{:.3f},{:.3f}",
+    b.n(), static_cast<int>(b.type()), data.t_tot, data.t_blk,
+    lambda, lambda * b.length(), speed, b.profile().current_acc,
+    tgt.x(), tgt.y(), tgt.z(), p.x(), p.y(), p.z()
+  ) << endl;
+
+
+  // STEP 4: check if we reached the end of block (by comparing to profiule dt)
+  if (data.t_blk > b.profile().dt + tq / 10.0) {
+    next_state = cncpp::STATE_LOAD_BLOCK;
+  }
+
+  // STEP 5: Update timings
+  data.t_blk += tq;
+  data.t_tot += tq;
 
   /* USER CODE END do_interp_motion */
   return next_state;
@@ -122,10 +245,16 @@ state_t do_interp_motion(T &data) {
 // valid return states: STATE_LOAD_BLOCK
 template<class T> 
 state_t do_no_motion(T &data) {
-  state_t next_state = cncpp::UNIMPLEMENTED;
+  state_t next_state = cncpp::STATE_LOAD_BLOCK;
   /* USER CODE BEGIN do_no_motion */
-  /* Your Code Here */
+  // STEP 1: get reference to current block
+  auto &b = *data.program->current();
 
+  // STEP 2: print the block description on standard error
+  cerr << fg::yellow << "NO MOTION block: " << fg::reset << b << endl;
+
+  // STEP 3: Update timings
+  data.t_tot += data.machine->tq();
 
   /* USER CODE END do_no_motion */
   return next_state;
@@ -136,10 +265,20 @@ state_t do_no_motion(T &data) {
 // SIGINT triggers an emergency transition to STATE_STOP
 template<class T> 
 state_t do_go_to_zero(T &data) {
-  state_t next_state = cncpp::UNIMPLEMENTED;
+  state_t next_state = cncpp::NO_CHANGE;
   /* USER CODE BEGIN do_go_to_zero */
-  /* Your Code Here */
+  // STEP 1: set the setpoint to the machine's zero position
+  data.machine->set_setpoint(data.machine->zero());
 
+  // STEP 2: print the current position and error
+  cerr << Mads::goback(1)
+       << "Current position: " << data.machine->position() 
+       << " error: " << data.machine->error() << " mm" << endl;
+
+  // STEP 3: check if we reached the zero position
+  if (data.machine->error() < data.machine->max_error()) {
+    next_state = cncpp::STATE_LOAD_BLOCK;
+  }
 
   /* USER CODE END do_go_to_zero */
   return next_state;
@@ -149,9 +288,13 @@ state_t do_go_to_zero(T &data) {
 // valid return states: NO_CHANGE
 template<class T> 
 state_t do_stop(T &data) {
-  state_t next_state = cncpp::UNIMPLEMENTED;
+  state_t next_state = cncpp::NO_CHANGE;
   /* USER CODE BEGIN do_stop */
-  /* Your Code Here */
+  // STEP1: reset signal handler, so CTRL-C works as expected default (kill)
+  signal(SIGINT, SIG_DFL);
+
+  // STEP 2: print a message
+  cerr << fg::red << "Stopping execution" << fg::reset << endl;
 
 
   /* USER CODE END do_stop */
@@ -177,7 +320,12 @@ state_t do_stop(T &data) {
 template<class T>
 void reset(T &data) {
   /* USER CODE BEGIN reset */
-  /* Your Code Here */
+  // Reset the program to its initial state
+  data.program->rewind();
+  data.t_blk = data.t_tot = 0.0;
+
+  // Print a CSV header line on standard output
+  cout << "n,type,t_tot,t_blk,lambda,s,feedrate,acc,xn,yn,zn,x,y,z" << endl;
 
   /* USER CODE END reset */
 }
@@ -188,7 +336,8 @@ void reset(T &data) {
 template<class T>
 void begin_rapid(T &data) {
   /* USER CODE BEGIN begin_rapid */
-  /* Your Code Here */
+  data.t_blk = 0;
+  data.machine->send_metrics({{"rapid_start", data.t_tot}});
 
   /* USER CODE END begin_rapid */
 }
@@ -199,7 +348,7 @@ void begin_rapid(T &data) {
 template<class T>
 void end_rapid(T &data) {
   /* USER CODE BEGIN end_rapid */
-  /* Your Code Here */
+  data.machine->send_metrics({{"rapid_end", data.t_tot}});
 
   /* USER CODE END end_rapid */
 }
@@ -209,7 +358,7 @@ void end_rapid(T &data) {
 template<class T>
 void begin_interp(T &data) {
   /* USER CODE BEGIN begin_interp */
-  /* Your Code Here */
+  data.t_blk = 0.0;
 
   /* USER CODE END begin_interp */
 }
@@ -219,7 +368,6 @@ void begin_interp(T &data) {
 template<class T>
 void end_interp(T &data) {
   /* USER CODE BEGIN end_interp */
-  /* Your Code Here */
 
   /* USER CODE END end_interp */
 }
