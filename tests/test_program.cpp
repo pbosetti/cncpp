@@ -12,22 +12,24 @@
 
 namespace fs = std::filesystem;
 
-static fs::path write_gcode(std::string const &name, std::string const &text) {
-  fs::path p = fs::temp_directory_path() / name;
-  std::ofstream(p) << text;
-  return p;
-}
+namespace {
+  fs::path write_gcode(std::string const &name, std::string const &text) {
+    fs::path p = fs::temp_directory_path() / name;
+    std::ofstream(p) << text;
+    return p;
+  }
 
-static size_t count_lines(std::string const &s) {
-  return std::count(s.begin(), s.end(), '\n');
-}
+  size_t count_lines(std::string const &s) {
+    return std::count(s.begin(), s.end(), '\n');
+  }
 
-static std::vector<size_t> numbers(Program &p) {
-  std::vector<size_t> v;
-  for (Block &b : p)
-    v.push_back(b.n());
-  return v;
-}
+  std::vector<size_t> get_line_numbers(Program &p) {
+    std::vector<size_t> v;
+    for (Block &b : p)
+      v.push_back(b.n());
+    return v;
+  }
+}  // namespace
 
 static const std::string GCODE = "N10 G00 X100 Y100 Z100 T01\n"
                                  "\n"
@@ -92,14 +94,14 @@ TEST_CASE("Program::load", "[program]") {
 
   SECTION("blocks in file order") {
     p.load(file.string());
-    REQUIRE(numbers(p) == std::vector<size_t>{10, 20, 30});
+    REQUIRE(get_line_numbers(p) == std::vector<size_t>{10, 20, 30});
   }
 
   SECTION("append a second program with increasing numbers") {
     auto more = write_gcode("cncpp_prog_more.g", "N40 G01 Y150\nN50 G00 Z100\n");
     p.load(file.string());
     p.load(more.string(), true);
-    REQUIRE(numbers(p) == std::vector<size_t>{10, 20, 30, 40, 50});
+    REQUIRE(get_line_numbers(p) == std::vector<size_t>{10, 20, 30, 40, 50});
   }
 
   SECTION("reload without append replaces the program") {
@@ -140,26 +142,26 @@ TEST_CASE("Program::insert", "[program]") {
   SECTION("at the beginning") {
     Block &b = p.insert(0, "N5 G00 Z10");
     REQUIRE(b.n() == 5);
-    REQUIRE(numbers(p) == std::vector<size_t>{5, 10, 20, 30});
+    REQUIRE(get_line_numbers(p) == std::vector<size_t>{5, 10, 20, 30});
     REQUIRE(count_lines(p.desc(false)) == 4);
   }
 
   SECTION("in the middle") {
     Block &b = p.insert(1, "N15 G01 Z10 F200");
     REQUIRE(b.n() == 15);
-    REQUIRE(numbers(p) == std::vector<size_t>{10, 15, 20, 30});
+    REQUIRE(get_line_numbers(p) == std::vector<size_t>{10, 15, 20, 30});
     REQUIRE(count_lines(p.desc(false)) == 4);
   }
 
   SECTION("a wrong block at the end is discarded and the error thrown") {
     REQUIRE_THROWS_AS(p.insert(3, "N25 G01 X30"), std::runtime_error);
-    REQUIRE(numbers(p) == std::vector<size_t>{10, 20, 30});
+    REQUIRE(get_line_numbers(p) == std::vector<size_t>{10, 20, 30});
     REQUIRE(count_lines(p.desc(false)) == 3);
   }
 
   SECTION("a block breaking the next one is discarded, the rest restored") {
     REQUIRE_THROWS_AS(p.insert(1, "N25 G01 X30"), std::runtime_error);
-    REQUIRE(numbers(p) == std::vector<size_t>{10, 20, 30});
+    REQUIRE(get_line_numbers(p) == std::vector<size_t>{10, 20, 30});
     REQUIRE(count_lines(p.desc(false)) == 3);
   }
 
