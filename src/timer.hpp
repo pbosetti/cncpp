@@ -26,7 +26,7 @@ only one Timer may be running at a time in a process.
 #include <cmath>
 #include <csignal>
 #include <cstring>
-#include <format>
+#include <fmt/format.h>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -163,7 +163,7 @@ public:
 
   /// @brief Human-readable description of the timer configuration.
   [[nodiscard]] std::string description() const {
-    return std::format("Interval: {} s\nMax wait: {} s\n",
+    return fmt::format("Interval: {} s\nMax wait: {} s\n",
                        to_seconds(_interval), to_seconds(_max_wait));
   }
 
@@ -261,7 +261,7 @@ public:
       throw TimerError("Timer: signal was late");
     case Status::max_wait_exceeded:
       throw TimerError(
-          std::format("Timer: cycle time {} s exceeded maximum {} s",
+          fmt::format("Timer: cycle time {} s exceeded maximum {} s",
                       to_seconds(_dt), to_seconds(_max_wait)));
     case Status::interrupted:
       throw TimerError("Timer: sleep interrupted by signal");
